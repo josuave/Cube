@@ -1,0 +1,29 @@
+@model VerifyViewModel
+@{ ViewData["Title"] = "Device verification"; }
+<div class="card mx-auto" style="max-width:32rem">
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(Model.Error))
+        {
+            <div class="alert alert-danger">@Model.ErrorDescription</div>
+        }
+        @if (string.IsNullOrEmpty(Model.UserCode) || !string.IsNullOrEmpty(Model.Error))
+        {
+            <h2>Enter the code shown on your device</h2>
+            <form method="get" action="/connect/verify">
+                <input class="form-control mb-3" name="user_code" placeholder="XXXX-XXXX" autocomplete="off" />
+                <button class="btn btn-primary" type="submit">Continue</button>
+            </form>
+        }
+        else
+        {
+            <h2>Authorize <strong>@Model.ApplicationName</strong>?</h2>
+            <p>Requested scopes: <code>@Model.Scope</code></p>
+            <form method="post" action="/connect/verify">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="user_code" value="@Model.UserCode" />
+                <button class="btn btn-primary" name="submit.Accept" value="Yes" type="submit">Allow</button>
+                <button class="btn btn-outline-danger" name="submit.Deny" value="No" type="submit">Deny</button>
+            </form>
+        }
+    </div>
+</div>

@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/AspireIdp.Api/AspireIdp.Api.csproj" />
+  <Project Path="src/AspireIdp.AppHost/AspireIdp.AppHost.csproj" />
+  <Project Path="src/AspireIdp.Identity/AspireIdp.Identity.csproj" />
+  <Project Path="src/AspireIdp.ServiceDefaults/AspireIdp.ServiceDefaults.csproj" />
+  <Project Path="src/AspireIdp.WebClient/AspireIdp.WebClient.csproj" />
+</Solution>

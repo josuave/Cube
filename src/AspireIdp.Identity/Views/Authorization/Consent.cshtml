@@ -1,0 +1,22 @@
+@model ConsentViewModel
+@{ ViewData["Title"] = "Consent"; }
+<div class="card mx-auto" style="max-width:32rem">
+    <div class="card-body">
+        <h2 class="card-title">Authorize <strong>@Model.ApplicationName</strong>?</h2>
+        <p>This application is requesting access to:</p>
+        <ul>
+            @foreach (var s in Model.Scope.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                <li><code>@s</code></li>
+            }
+        </ul>
+        <form asp-controller="Authorization" asp-action="Authorize" method="post">
+            @foreach (var p in Model.Parameters)
+            {
+                <input type="hidden" name="@p.Key" value="@p.Value" />
+            }
+            <button class="btn btn-primary" name="submit.Accept" value="Yes" type="submit">Allow</button>
+            <button class="btn btn-outline-danger" name="submit.Deny" value="No" type="submit">Deny</button>
+        </form>
+    </div>
+</div>

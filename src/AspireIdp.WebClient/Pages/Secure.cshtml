@@ -1,0 +1,20 @@
+@page
+@{
+    var auth = await HttpContext.AuthenticateAsync();
+}
+<h1>Signed in</h1>
+<p><a class="btn btn-success" href="/call-api">Call API /me</a></p>
+<h4>Claims</h4>
+<table class="table table-sm">
+@foreach (var c in User.Claims)
+{
+    <tr><td>@c.Type</td><td>@c.Value</td></tr>
+}
+</table>
+<h4>Tokens</h4>
+<table class="table table-sm" style="word-break:break-all">
+@foreach (var t in auth.Properties?.GetTokens() ?? [])
+{
+    <tr><td>@t.Name</td><td><code>@t.Value</code></td></tr>
+}
+</table>
