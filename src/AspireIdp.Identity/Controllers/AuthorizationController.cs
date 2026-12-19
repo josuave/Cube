@@ -1,12 +1,14 @@
 using System.Collections.Immutable;
 using System.Security.Claims;
 using AspireIdp.Identity.Data;
+using AspireIdp.Identity.Security;
 using AspireIdp.Identity.ViewModels;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
@@ -20,7 +22,9 @@ public sealed class AuthorizationController(
     IOpenIddictAuthorizationManager authorizationManager,
     IOpenIddictScopeManager scopeManager,
     SignInManager<ApplicationUser> signInManager,
-    UserManager<ApplicationUser> userManager) : Controller
+    UserManager<ApplicationUser> userManager,
+    ScopeDescriber scopeDescriber,
+    IOptions<IdentityOptions> identityOptions) : Controller
 {
     // ---------------------------------------------------------------- authorize
 
@@ -85,7 +89,9 @@ public sealed class AuthorizationController(
                 return View("Consent", new ConsentViewModel
                 {
                     ApplicationName = await applicationManager.GetLocalizedDisplayNameAsync(application) ?? request.ClientId!,
-                    Scope = request.Scope ?? "",
+                    UserName = await userManager.GetUserNameAsync(user),
+                    Scopes = await scopeDescriber.DescribeAsync(request.GetScopes()),
+                    OfflineAccess = request.HasScope(Scopes.OfflineAccess),
                     Parameters = (Request.HasFormContentType ? Request.Form.AsEnumerable() : Request.Query.AsEnumerable())
                         .SelectMany(p => p.Value.Select(v => KeyValuePair.Create(p.Key, v)))
                 });
@@ -103,19 +109,27 @@ public sealed class AuthorizationController(
         var application = await applicationManager.FindByClientIdAsync(request.ClientId!)
             ?? throw new InvalidOperationException("The client application cannot be found.");
 
+        // Granular consent: the user may untick optional scopes. Never grant more than was requested.
+        var posted = Request.Form["granted_scope"].Where(v => !string.IsNullOrEmpty(v)).Select(v => v!).ToHashSet(StringComparer.Ordinal);
+        var granted = request.GetScopes()
+            .Where(s => ScopeDescriber.IsRequired(s) || posted.Contains(s))
+            .ToImmutableArray();
+        var remember = Request.Form["remember"] == "true";
+
         var authorizations = await authorizationManager.FindAsync(
             subject: await userManager.GetUserIdAsync(user),
             client: await applicationManager.GetIdAsync(application),
             status: Statuses.Valid,
             type: AuthorizationTypes.Permanent,
-            scopes: request.GetScopes()).ToListAsync();
+            scopes: granted).ToListAsync();
 
         if (authorizations.Count is 0 && await applicationManager.HasConsentTypeAsync(application, ConsentTypes.External))
         {
             return ForbidWith(Error(Errors.ConsentRequired, "The logged in user is not allowed to access this client application."));
         }
 
-        return await IssueAsync(user, application, request.GetScopes(), authorizations.LastOrDefault());
+        return await IssueAsync(user, application, granted, authorizations.LastOrDefault(),
+            remember ? AuthorizationTypes.Permanent : AuthorizationTypes.AdHoc);
     }
 
     [Authorize(AuthenticationSchemes = "Identity.Application"), FormValueRequired("submit.Deny")]
@@ -144,7 +158,7 @@ public sealed class AuthorizationController(
             return View(new VerifyViewModel
             {
                 ApplicationName = await applicationManager.GetLocalizedDisplayNameAsync(application),
-                Scope = string.Join(" ", result.Principal.GetScopes()),
+                Scopes = await scopeDescriber.DescribeAsync(result.Principal.GetScopes()),
                 UserCode = request.UserCode
             });
         }
@@ -230,9 +244,17 @@ public sealed class AuthorizationController(
             {
                 return ForbidWith(Error(Errors.InvalidGrant, "The token is no longer valid."));
             }
-            if (!await signInManager.CanSignInAsync(user))
+            if (!await signInManager.CanSignInAsync(user) || await userManager.IsLockedOutAsync(user))
             {
                 return ForbidWith(Error(Errors.InvalidGrant, "The user is no longer allowed to sign in."));
+            }
+
+            // Password change, 2FA reset or admin "sign out everywhere" rotates the security stamp,
+            // which invalidates every outstanding code / refresh token / device code for the user.
+            if (userManager.SupportsUserSecurityStamp &&
+                result.Principal!.GetClaim(SecurityStampClaimType) != await userManager.GetSecurityStampAsync(user))
+            {
+                return ForbidWith(Error(Errors.InvalidGrant, "The user's credentials have changed. Please sign in again."));
             }
 
             // Refresh claims from the store so role/profile changes propagate on refresh.
@@ -291,17 +313,20 @@ public sealed class AuthorizationController(
 
     // ---------------------------------------------------------------- helpers
 
+    private string SecurityStampClaimType => identityOptions.Value.ClaimsIdentity.SecurityStampClaimType;
+
     private async Task<IActionResult> IssueAsync(ApplicationUser user, object application,
-        ImmutableArray<string> scopes, object? authorization)
+        ImmutableArray<string> scopes, object? authorization, string type = AuthorizationTypes.Permanent)
     {
         var identity = await CreateIdentityAsync(user, scopes);
 
-        // Persist a permanent authorization so the user isn't asked to consent again.
+        // Permanent: remembered, so the user isn't asked again. Ad-hoc: just this sign-in
+        // (still tracked so its refresh tokens can be revoked).
         authorization ??= await authorizationManager.CreateAsync(
             identity: identity,
             subject: await userManager.GetUserIdAsync(user),
             client: (await applicationManager.GetIdAsync(application))!,
-            type: AuthorizationTypes.Permanent,
+            type: type,
             scopes: identity.GetScopes());
 
         identity.SetAuthorizationId(await authorizationManager.GetIdAsync(authorization));
@@ -333,9 +358,13 @@ public sealed class AuthorizationController(
                 .SetClaim(Claims.GivenName, user.GivenName)
                 .SetClaim(Claims.FamilyName, user.FamilyName)
                 .SetClaims(Claims.Role, [.. await userManager.GetRolesAsync(user)]);
+
+        // Kept only in server-side tokens (codes, refresh tokens); never given a destination.
+        if (userManager.SupportsUserSecurityStamp)
+            identity.SetClaim(SecurityStampClaimType, await userManager.GetSecurityStampAsync(user));
     }
 
-    private static IEnumerable<string> GetDestinations(Claim claim)
+    private IEnumerable<string> GetDestinations(Claim claim)
     {
         switch (claim.Type)
         {
@@ -355,7 +384,7 @@ public sealed class AuthorizationController(
                 yield break;
 
             // Never leak the security stamp.
-            case "AspNet.Identity.SecurityStamp": yield break;
+            case var t when t == SecurityStampClaimType: yield break;
 
             default:
                 yield return Destinations.AccessToken;

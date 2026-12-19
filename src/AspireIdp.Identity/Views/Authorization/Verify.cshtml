@@ -17,7 +17,16 @@
         else
         {
             <h2>Authorize <strong>@Model.ApplicationName</strong>?</h2>
-            <p>Requested scopes: <code>@Model.Scope</code></p>
+            <p>This will allow the device to:</p>
+            <ul class="list-group mb-3">
+                @foreach (var s in Model.Scopes)
+                {
+                    <li class="list-group-item"><strong>@s.DisplayName</strong>
+                        @if (s.Description is not null) { <br /><span class="text-muted small">@s.Description</span> }
+                    </li>
+                }
+            </ul>
+            <p class="small text-muted">Only continue if you started this sign-in on your own device. Code: <code>@Model.UserCode</code></p>
             <form method="post" action="/connect/verify">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="user_code" value="@Model.UserCode" />

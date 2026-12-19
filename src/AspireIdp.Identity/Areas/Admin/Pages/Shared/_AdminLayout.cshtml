@@ -1,0 +1,25 @@
+@{ Layout = "/Views/Shared/_Layout.cshtml"; }
+<div class="row">
+    <nav class="col-md-2 mb-3">
+        <div class="list-group">
+            <a class="list-group-item list-group-item-action" asp-area="Admin" asp-page="/Index">Overview</a>
+            <a class="list-group-item list-group-item-action" asp-area="Admin" asp-page="/Clients/Index">Clients</a>
+            <a class="list-group-item list-group-item-action" asp-area="Admin" asp-page="/Scopes/Index">Scopes</a>
+            <a class="list-group-item list-group-item-action" asp-area="Admin" asp-page="/Users/Index">Users</a>
+        </div>
+    </nav>
+    <div class="col-md-10">
+        @if (TempData["Message"] is string message)
+        {
+            <div class="alert alert-success">@message</div>
+        }
+        @if (TempData["NewSecret"] is string secret)
+        {
+            <div class="alert alert-warning">
+                <strong>Client secret</strong> (shown once, copy it now):
+                <code class="user-select-all d-block mt-1">@secret</code>
+            </div>
+        }
+        @RenderBody()
+    </div>
+</div>

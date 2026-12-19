@@ -1,22 +1,64 @@
 @model ConsentViewModel
 @{ ViewData["Title"] = "Consent"; }
-<div class="card mx-auto" style="max-width:32rem">
-    <div class="card-body">
-        <h2 class="card-title">Authorize <strong>@Model.ApplicationName</strong>?</h2>
-        <p>This application is requesting access to:</p>
-        <ul>
-            @foreach (var s in Model.Scope.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            {
-                <li><code>@s</code></li>
-            }
-        </ul>
+<div class="card mx-auto shadow-sm" style="max-width:34rem">
+    <div class="card-body p-4">
+        <h2 class="h4 card-title mb-1"><strong>@Model.ApplicationName</strong> wants to access your account</h2>
+        @if (Model.UserName is not null)
+        {
+            <p class="text-muted small mb-4">
+                Signed in as <strong>@Model.UserName</strong>.
+                <a href="/Identity/Account/Logout">Not you?</a>
+            </p>
+        }
         <form asp-controller="Authorization" asp-action="Authorize" method="post">
             @foreach (var p in Model.Parameters)
             {
                 <input type="hidden" name="@p.Key" value="@p.Value" />
             }
-            <button class="btn btn-primary" name="submit.Accept" value="Yes" type="submit">Allow</button>
-            <button class="btn btn-outline-danger" name="submit.Deny" value="No" type="submit">Deny</button>
+
+            <p class="mb-2">This will allow @Model.ApplicationName to:</p>
+            <ul class="list-group mb-3">
+                @foreach (var s in Model.Scopes)
+                {
+                    var id = "scope-" + s.Name.Replace(':', '-').Replace('/', '-');
+                    <li class="list-group-item">
+                        <div class="form-check">
+                            @if (s.Required)
+                            {
+                                <input class="form-check-input" type="checkbox" id="@id" checked disabled />
+                                <input type="hidden" name="granted_scope" value="@s.Name" />
+                            }
+                            else
+                            {
+                                <input class="form-check-input" type="checkbox" id="@id" name="granted_scope" value="@s.Name" checked />
+                            }
+                            <label class="form-check-label" for="@id">
+                                <strong>@s.DisplayName</strong>
+                                @if (s.Description is not null)
+                                {
+                                    <br /><span class="text-muted small">@s.Description</span>
+                                }
+                                <br /><code class="small text-secondary">@s.Name</code>
+                            </label>
+                        </div>
+                    </li>
+                }
+            </ul>
+
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="remember" name="remember" value="true" checked />
+                <label class="form-check-label" for="remember">Remember my decision</label>
+            </div>
+
+            @if (Model.OfflineAccess)
+            {
+                <p class="small text-muted">You can revoke this access at any time from <a href="/Apps">Connected apps</a>.</p>
+            }
+
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary" name="submit.Accept" value="Yes" type="submit">Allow</button>
+                <button class="btn btn-outline-secondary" name="submit.Deny" value="No" type="submit">Deny</button>
+            </div>
         </form>
     </div>
 </div>

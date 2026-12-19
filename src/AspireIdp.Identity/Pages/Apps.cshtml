@@ -1,0 +1,34 @@
+@page
+@model AppsModel
+@{ ViewData["Title"] = "Connected apps"; }
+<h1 class="h3">Connected apps</h1>
+<p class="text-muted">Apps you've allowed to access your account. Revoking signs the app out and invalidates its refresh tokens.</p>
+@if (Model.Message is not null)
+{
+    <div class="alert alert-success">@Model.Message</div>
+}
+@if (Model.Grants.Count == 0)
+{
+    <p>No apps have access to your account.</p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead><tr><th>App</th><th>Access</th><th>Granted</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var g in Model.Grants)
+        {
+            <tr>
+                <td>@g.Application @if (g.Type == "ad-hoc") { <span class="badge text-bg-light">this session</span> }</td>
+                <td>@foreach (var s in g.Scopes) { <code class="me-1">@s</code> }</td>
+                <td>@g.Created?.ToString("yyyy-MM-dd HH:mm")</td>
+                <td class="text-end">
+                    <form method="post" asp-page-handler="Revoke" asp-route-id="@g.Id">
+                        <button class="btn btn-sm btn-outline-danger" type="submit">Revoke</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
