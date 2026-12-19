@@ -1,0 +1,94 @@
+@page "{id?}"
+@model AspireIdp.Identity.Areas.Admin.Pages.Clients.EditModel
+@{ ViewData["Title"] = Model.IsNew ? "New client" : "Edit " + Model.Input.ClientId; }
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+<form method="post">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Input.ClientId">Client ID</label>
+            <input class="form-control" asp-for="Input.ClientId" readonly="@(!Model.IsNew)" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Input.DisplayName">Display name (shown on consent)</label>
+            <input class="form-control" asp-for="Input.DisplayName" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Client type</label>
+            <select class="form-select" asp-for="Input.ClientType">
+                <option value="confidential">Confidential (server-side, has a secret)</option>
+                <option value="public">Public (SPA / native / device, PKCE only)</option>
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Consent</label>
+            <select class="form-select" asp-for="Input.ConsentType">
+                @foreach (var c in EditModel.ConsentTypeOptions) { <option value="@c">@c</option> }
+            </select>
+            <div class="form-text">explicit: ask once and remember. implicit: never ask (first-party). systematic: ask every time.</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Input.RedirectUris">Redirect URIs (one per line)</label>
+            <textarea class="form-control font-monospace" rows="3" asp-for="Input.RedirectUris"></textarea>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" asp-for="Input.PostLogoutRedirectUris">Post-logout redirect URIs</label>
+            <textarea class="form-control font-monospace" rows="3" asp-for="Input.PostLogoutRedirectUris"></textarea>
+        </div>
+        <div class="col-md-4">
+            <h6>Grant types</h6>
+            @foreach (var g in EditModel.GrantTypeOptions)
+            {
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="Input.GrantTypes" value="@g" id="gt-@g" checked="@Model.Input.GrantTypes.Contains(g)" />
+                    <label class="form-check-label" for="gt-@g"><code>@g</code></label>
+                </div>
+            }
+            <div class="form-check mt-2">
+                <input class="form-check-input" asp-for="Input.RequirePkce" />
+                <label class="form-check-label" asp-for="Input.RequirePkce">Require PKCE</label>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <h6>Extra endpoints</h6>
+            @foreach (var (value, label) in EditModel.EndpointOptions)
+            {
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="Input.Endpoints" value="@value" id="ep-@value" checked="@Model.Input.Endpoints.Contains(value)" />
+                    <label class="form-check-label" for="ep-@value">@label</label>
+                </div>
+            }
+        </div>
+        <div class="col-md-4">
+            <h6>Allowed scopes</h6>
+            @foreach (var s in Model.ScopeOptions)
+            {
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="Input.Scopes" value="@s" id="sc-@s" checked="@Model.Input.Scopes.Contains(s)" />
+                    <label class="form-check-label" for="sc-@s"><code>@s</code></label>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-outline-secondary" asp-page="Index">Back</a>
+    </div>
+</form>
+
+@if (!Model.IsNew)
+{
+    <hr class="my-4" />
+    <div class="d-flex gap-2">
+        @if (Model.Input.ClientType == "confidential")
+        {
+            <form method="post" asp-page-handler="RotateSecret" asp-route-id="@Model.Id">
+                <button class="btn btn-outline-warning" type="submit">Rotate secret</button>
+            </form>
+        }
+        <form method="post" asp-page-handler="Delete" asp-route-id="@Model.Id">
+            <button class="btn btn-outline-danger" type="submit">Delete client</button>
+        </form>
+    </div>
+    <p class="form-text">Deleting a client also deletes its authorizations and tokens.</p>
+}

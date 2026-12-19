@@ -7,7 +7,12 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 namespace AspireIdp.Identity;
 
 /// <summary>Applies migrations and seeds scopes, clients, roles and an admin user.</summary>
-public sealed class Seeder(IServiceProvider services, IConfiguration config, ILogger<Seeder> logger) : IHostedService
+/// <remarks>
+/// In Development, seeded clients are upserted on every start (Aspire ports and secrets change).
+/// Elsewhere they are only created when missing, so edits made in the admin UI are never overwritten,
+/// and clients without a configured secret are skipped instead of falling back to dev secrets.
+/// </remarks>
+public sealed class Seeder(IServiceProvider services, IConfiguration config, IHostEnvironment env, ILogger<Seeder> logger) : IHostedService
 {
     public const string ApiScope = "api";
     public const string ApiResource = "resource_server";
@@ -35,7 +40,8 @@ public sealed class Seeder(IServiceProvider services, IConfiguration config, ILo
             await manager.CreateAsync(new OpenIddictScopeDescriptor
             {
                 Name = ApiScope,
-                DisplayName = "Sample API access",
+                DisplayName = "Access the sample API",
+                Description = "Call the sample API on your behalf.",
                 Resources = { ApiResource }
             }, ct);
         }
@@ -80,7 +86,7 @@ public sealed class Seeder(IServiceProvider services, IConfiguration config, ILo
         await UpsertAsync(manager, new OpenIddictApplicationDescriptor
         {
             ClientId = "m2m",
-            ClientSecret = config["Clients:M2M:Secret"] ?? "m2m-dev-secret",
+            ClientSecret = Secret("Clients:M2M:Secret", "m2m-dev-secret"),
             ClientType = ClientTypes.Confidential,
             DisplayName = "Machine-to-machine sample",
             Permissions =
@@ -117,21 +123,31 @@ public sealed class Seeder(IServiceProvider services, IConfiguration config, ILo
         await UpsertAsync(manager, new OpenIddictApplicationDescriptor
         {
             ClientId = ApiResource,
-            ClientSecret = config["Clients:ResourceServer:Secret"] ?? "resource-server-dev-secret",
+            ClientSecret = Secret("Clients:ResourceServer:Secret", "resource-server-dev-secret"),
             ClientType = ClientTypes.Confidential,
             Permissions = { Permissions.Endpoints.Introspection }
         }, ct);
     }
 
+    /// <summary>Dev fallback secrets are only ever used in Development.</summary>
+    private string? Secret(string key, string devDefault) =>
+        config[key] is { Length: > 0 } value ? value : env.IsDevelopment() ? devDefault : null;
+
     private async Task UpsertAsync(IOpenIddictApplicationManager manager, OpenIddictApplicationDescriptor descriptor, CancellationToken ct)
     {
+        if (descriptor.ClientType == ClientTypes.Confidential && string.IsNullOrEmpty(descriptor.ClientSecret))
+        {
+            logger.LogWarning("Skipping seed of client {ClientId}: no secret configured", descriptor.ClientId);
+            return;
+        }
+
         var existing = await manager.FindByClientIdAsync(descriptor.ClientId!, ct);
         if (existing is null)
         {
             await manager.CreateAsync(descriptor, ct);
             logger.LogInformation("Created client {ClientId}", descriptor.ClientId);
         }
-        else
+        else if (env.IsDevelopment())
         {
             // Redirect URIs / secrets can change between runs (Aspire ports), so keep them in sync.
             await manager.UpdateAsync(existing, descriptor, ct);

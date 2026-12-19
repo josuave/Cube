@@ -1,6 +1,11 @@
 <div class="navbar-nav ms-auto">
     @if (User.Identity?.IsAuthenticated == true)
     {
+        @if (User.IsInRole("admin"))
+        {
+            <a class="nav-link" href="/Admin">Admin</a>
+        }
+        <a class="nav-link" href="/Apps">Connected apps</a>
         <a class="nav-link" href="/Identity/Account/Manage">@User.Identity.Name</a>
         <form method="post" action="/Identity/Account/Logout?returnUrl=%2F" class="d-inline">
             @Html.AntiForgeryToken()

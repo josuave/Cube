@@ -1,0 +1,18 @@
+@page
+@model IndexModel
+@{ ViewData["Title"] = "Admin"; }
+<h1 class="h3 mb-4">Admin</h1>
+<div class="row g-3">
+    @foreach (var (label, value, link) in new[] {
+        ("Clients", Model.Clients, "/Clients/Index"), ("Scopes", Model.Scopes, "/Scopes/Index"),
+        ("Users", Model.Users, "/Users/Index"), ("Authorizations", Model.Authorizations, ""), ("Tokens", Model.Tokens, "") })
+    {
+        <div class="col-6 col-lg">
+            <div class="card text-center"><div class="card-body">
+                <div class="display-6">@value</div>
+                @if (link != "") { <a asp-page="@link">@label</a> } else { <span class="text-muted">@label</span> }
+            </div></div>
+        </div>
+    }
+</div>
+<p class="text-muted small mt-4">Expired tokens and authorizations are pruned automatically.</p>

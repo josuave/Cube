@@ -1,0 +1,32 @@
+@page "{id?}"
+@model AspireIdp.Identity.Areas.Admin.Pages.Scopes.EditModel
+@{ ViewData["Title"] = Model.IsNew ? "New scope" : "Edit " + Model.Input.Name; }
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+<form method="post" style="max-width:40rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="mb-3">
+        <label class="form-label" asp-for="Input.Name">Name</label>
+        <input class="form-control" asp-for="Input.Name" readonly="@(!Model.IsNew)" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label" asp-for="Input.DisplayName">Display name (consent screen)</label>
+        <input class="form-control" asp-for="Input.DisplayName" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label" asp-for="Input.Description">Description (consent screen)</label>
+        <input class="form-control" asp-for="Input.Description" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label" asp-for="Input.Resources">Resources / audiences (one per line)</label>
+        <textarea class="form-control font-monospace" rows="3" asp-for="Input.Resources"></textarea>
+        <div class="form-text">Resource servers allowed to introspect tokens carrying this scope.</div>
+    </div>
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-outline-secondary" asp-page="Index">Back</a>
+</form>
+@if (!Model.IsNew)
+{
+    <form method="post" asp-page-handler="Delete" asp-route-id="@Model.Id" class="mt-4">
+        <button class="btn btn-outline-danger" type="submit">Delete scope</button>
+    </form>
+}

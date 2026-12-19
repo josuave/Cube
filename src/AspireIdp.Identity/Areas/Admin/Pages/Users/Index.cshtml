@@ -1,0 +1,40 @@
+@page
+@model AspireIdp.Identity.Areas.Admin.Pages.Users.IndexModel
+@{ ViewData["Title"] = "Users"; }
+<h1 class="h3 mb-3">Users <small class="text-muted">(@Model.Total)</small></h1>
+<form method="get" class="mb-3 d-flex gap-2" style="max-width:30rem">
+    <input class="form-control" name="q" value="@Model.Q" placeholder="Search email or username" />
+    <button class="btn btn-outline-primary" type="submit">Search</button>
+</form>
+<table class="table align-middle">
+    <thead><tr><th>Email</th><th>Name</th><th>Roles</th><th>2FA</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var u in Model.Rows)
+    {
+        <tr>
+            <td>@u.Email @if (u.IsSelf) { <span class="badge text-bg-info">you</span> }</td>
+            <td>@u.Name</td>
+            <td>@foreach (var r in u.Roles) { <span class="badge text-bg-secondary me-1">@r</span> }</td>
+            <td>@(u.TwoFactor ? "on" : "off")</td>
+            <td>@if (u.LockedOut) { <span class="badge text-bg-danger">locked</span> } else { <span class="text-muted">active</span> }</td>
+            <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                    @if (u.LockedOut)
+                    {
+                        <form method="post" asp-page-handler="Unlock" asp-route-id="@u.Id" asp-route-q="@Model.Q"><button class="btn btn-sm btn-outline-success">Unlock</button></form>
+                    }
+                    else if (!u.IsSelf)
+                    {
+                        <form method="post" asp-page-handler="Lock" asp-route-id="@u.Id" asp-route-q="@Model.Q"><button class="btn btn-sm btn-outline-danger">Lock</button></form>
+                    }
+                    @if (!u.IsSelf)
+                    {
+                        <form method="post" asp-page-handler="ToggleAdmin" asp-route-id="@u.Id" asp-route-q="@Model.Q"><button class="btn btn-sm btn-outline-secondary">@(u.Roles.Contains("admin") ? "Remove admin" : "Make admin")</button></form>
+                    }
+                    <form method="post" asp-page-handler="SignOut" asp-route-id="@u.Id" asp-route-q="@Model.Q"><button class="btn btn-sm btn-outline-warning">Sign out everywhere</button></form>
+                </div>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

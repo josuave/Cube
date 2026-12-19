@@ -1,0 +1,22 @@
+@page
+@model AspireIdp.Identity.Areas.Admin.Pages.Clients.IndexModel
+@{ ViewData["Title"] = "Clients"; }
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">Clients</h1>
+    <a class="btn btn-primary" asp-page="Edit">New client</a>
+</div>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Client ID</th><th>Name</th><th>Type</th><th>Consent</th><th>Grants</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        <tr>
+            <td><a asp-page="Edit" asp-route-id="@r.Id"><code>@r.ClientId</code></a></td>
+            <td>@r.DisplayName</td>
+            <td>@r.Type</td>
+            <td>@r.Consent</td>
+            <td>@foreach (var g in r.Grants) { <span class="badge text-bg-secondary me-1">@g</span> }</td>
+        </tr>
+    }
+    </tbody>
+</table>
